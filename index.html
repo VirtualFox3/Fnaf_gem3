@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Five Nights at Freddy's — Voxel</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🐻</text></svg>">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; }
+  body { font-family: 'Courier New', monospace; color: #ddd; cursor: crosshair; }
+  canvas#game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  canvas#static {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; image-rendering: pixelated; opacity: 0;
+  }
+  #vignette {
+    position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.75) 100%);
+  }
+  .scanlines::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0 2px, transparent 2px 4px);
+  }
+
+  /* ------- HUD ------- */
+  #hud { position: absolute; inset: 0; pointer-events: none; display: none; }
+  #clock { position: absolute; top: 18px; right: 26px; text-align: right; text-shadow: 0 0 6px #000; }
+  #clock .h { font-size: 34px; font-weight: bold; letter-spacing: 2px; }
+  #clock .n { font-size: 16px; opacity: 0.8; }
+  #powerbox { position: absolute; bottom: 20px; left: 26px; text-shadow: 0 0 6px #000; }
+  #powerbox .p { font-size: 20px; }
+  #usage { display: flex; gap: 3px; margin-top: 6px; align-items: center; }
+  #usage span { font-size: 14px; margin-right: 4px; }
+  .ubar { width: 14px; height: 22px; background: #23d160; box-shadow: 0 0 5px #23d16088; }
+  .ubar.u3 { background: #e8c23a; box-shadow: 0 0 5px #e8c23a88; }
+  .ubar.u4 { background: #e83a3a; box-shadow: 0 0 5px #e83a3a88; }
+
+  #camlabel { position: absolute; top: 18px; left: 26px; display: none; font-size: 22px; text-shadow: 0 0 6px #000; }
+  #camlabel .rec { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: #e83a3a; margin-right: 10px; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  #camdisabled {
+    position: absolute; inset: 0; display: none; background: #050505;
+    align-items: center; justify-content: center; flex-direction: column; gap: 12px;
+    font-size: 26px; letter-spacing: 3px; color: #9aa;
+  }
+
+  #fliparea {
+    position: absolute; bottom: 0; left: 18%; width: 64%; height: 46px;
+    pointer-events: auto; border-top: 2px solid rgba(255,255,255,0.25);
+    background: linear-gradient(rgba(255,255,255,0.06), rgba(255,255,255,0.12));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; letter-spacing: 4px; color: rgba(255,255,255,0.45);
+  }
+
+  #map {
+    position: absolute; right: 22px; bottom: 60px; width: 300px; height: 340px;
+    display: none; pointer-events: auto;
+    background: rgba(10, 12, 16, 0.88); border: 2px solid #3a4450;
+  }
+  #map .roombtn {
+    position: absolute; transform: translate(-50%, -50%);
+    background: #1c232c; color: #9fb4c8; border: 1px solid #3a4450;
+    font-family: inherit; font-size: 11px; padding: 4px 7px; cursor: pointer;
+  }
+  #map .roombtn:hover { background: #2a3441; }
+  #map .roombtn.active { background: #3c5a3c; color: #cfe8cf; border-color: #6a9a6a; }
+  #map .youarehere { position: absolute; left: 44%; top: 88%; transform: translate(-50%,-50%); font-size: 10px; color: #d0c060; }
+
+  /* ------- screens ------- */
+  .screen {
+    position: absolute; inset: 0; display: none; z-index: 10;
+    align-items: center; justify-content: center; flex-direction: column;
+    background: #000;
+  }
+  .screen.staticbg { background: rgba(8, 8, 11, 0.55); }
+  #title h1 { font-size: clamp(28px, 6vw, 64px); letter-spacing: 6px; color: #cfc9be; text-shadow: 3px 3px 0 #3a2a2a, 0 0 24px rgba(200,60,60,0.35); text-align: center; line-height: 1.15; }
+  #title h2 { font-size: clamp(14px, 2vw, 22px); color: #8a7f74; letter-spacing: 10px; margin-top: 6px; }
+  .menu { margin-top: 44px; display: flex; flex-direction: column; gap: 14px; align-items: center; z-index: 1; }
+  .menu button, #nights button {
+    font-family: inherit; font-size: 20px; letter-spacing: 3px;
+    background: none; border: none; color: #bbb; cursor: pointer; padding: 6px 18px;
+  }
+  .menu button:hover, #nights button:hover { color: #fff; text-shadow: 0 0 10px #fff; }
+  .menu button::before { content: '>> '; opacity: 0; }
+  .menu button:hover::before { opacity: 1; }
+  #nights { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; justify-content: center; }
+  #nights button { font-size: 16px; border: 1px solid #444; }
+  #nights button:disabled { opacity: 0.25; cursor: default; text-shadow: none; }
+  .controls { margin-top: 40px; font-size: 13px; color: #6a655f; line-height: 1.9; text-align: center; letter-spacing: 1px; }
+
+  #nightintro { background: #000; }
+  #nightintro .t { font-size: 30px; letter-spacing: 4px; }
+  #nightintro .n { font-size: 18px; margin-top: 14px; color: #999; }
+
+  #gameover h1 { font-size: clamp(30px, 7vw, 70px); color: #c9bfb4; letter-spacing: 8px; text-shadow: 0 0 30px rgba(180,40,40,0.5); }
+  #gameover p { margin-top: 20px; color: #776f66; font-size: 15px; letter-spacing: 2px; }
+
+  #sixam h1 { font-size: clamp(40px, 10vw, 110px); color: #efe8d8; letter-spacing: 10px; text-shadow: 0 0 40px rgba(240,220,150,0.5); }
+  #sixam p { margin-top: 16px; color: #9a917f; font-size: 17px; letter-spacing: 3px; }
+  #sixam .clockflip { font-size: clamp(30px, 6vw, 60px); color: #cfc5ab; margin-bottom: 18px; }
+
+  #hint {
+    position: absolute; bottom: 56px; left: 50%; transform: translateX(-50%);
+    max-width: 640px; text-align: center; font-size: 14px; color: rgba(220,215,200,0.75);
+    text-shadow: 0 0 6px #000; pointer-events: none; letter-spacing: 1px;
+    transition: opacity 1s; z-index: 5;
+  }
+</style>
+</head>
+<body class="scanlines">
+  <canvas id="game"></canvas>
+  <canvas id="static"></canvas>
+  <div id="vignette"></div>
+
+  <div id="hud">
+    <div id="clock"><div class="h">12 AM</div><div class="n">Night 1</div></div>
+    <div id="powerbox">
+      <div class="p">Power left: <span id="powerpct">100</span>%</div>
+      <div id="usage"><span>Usage:</span></div>
+    </div>
+    <div id="camlabel"><span class="rec"></span><span id="camname"></span></div>
+    <div id="camdisabled"><div>— CAMERA DISABLED —</div><div style="font-size:16px">AUDIO ONLY</div></div>
+    <div id="map"><div class="youarehere">▲ YOU</div></div>
+    <div id="fliparea">▲ &nbsp; CAMERA &nbsp; ▲</div>
+  </div>
+  <div id="hint"></div>
+
+  <div id="title" class="screen staticbg">
+    <h1>FIVE NIGHTS<br>AT FREDDY'S</h1>
+    <h2>VOXEL EDITION</h2>
+    <div class="menu">
+      <button id="btn-continue">Continue</button>
+      <button id="btn-new">New Game</button>
+      <div id="nights"></div>
+    </div>
+    <div class="controls">
+      MOUSE — look around &nbsp;·&nbsp; CLICK — door / light buttons<br>
+      SPACE or bottom bar — cameras &nbsp;·&nbsp; A/D — doors &nbsp;·&nbsp; Q/E — lights<br>
+      Survive 12 AM → 6 AM. Watch the power.
+    </div>
+  </div>
+
+  <div id="nightintro" class="screen">
+    <div class="t">12:00 AM</div>
+    <div class="n" id="nightintro-n">1st Night</div>
+  </div>
+
+  <div id="gameover" class="screen staticbg">
+    <h1>GAME OVER</h1>
+    <p id="gameover-tip">They got you. Doors cost power — but so does dying.</p>
+    <div class="menu">
+      <button id="btn-retry">Try Again</button>
+      <button id="btn-menu1">Main Menu</button>
+    </div>
+  </div>
+
+  <div id="sixam" class="screen">
+    <div class="clockflip"><span style="opacity:.5">5</span> → 6 AM</div>
+    <h1>6 AM</h1>
+    <p id="sixam-p">You survived Night 1.</p>
+    <div class="menu">
+      <button id="btn-next">Next Night</button>
+      <button id="btn-menu2">Main Menu</button>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
