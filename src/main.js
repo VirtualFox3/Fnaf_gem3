@@ -163,10 +163,39 @@ function runHints() {
 }
 
 // ------------------------------------------------------------- controls
+// Desktop: the office view follows the mouse position. Touch (iPad etc.):
+// drag anywhere to pan; taps still hit the 3D buttons via raycast.
+let lastPointerType = 'mouse';
+const touchDrag = { active: false, id: -1, lastX: 0, lastY: 0 };
+
 window.addEventListener('mousemove', (e) => {
+  if (touchDrag.active) return;
   mouse.x = (e.clientX / innerWidth) * 2 - 1;
   mouse.y = (e.clientY / innerHeight) * 2 - 1;
 });
+
+window.addEventListener('pointerdown', (e) => {
+  lastPointerType = e.pointerType;
+  if (e.pointerType !== 'mouse') {
+    touchDrag.active = true;
+    touchDrag.id = e.pointerId;
+    touchDrag.lastX = e.clientX;
+    touchDrag.lastY = e.clientY;
+  }
+});
+
+window.addEventListener('pointermove', (e) => {
+  if (!touchDrag.active || e.pointerId !== touchDrag.id) return;
+  // drag pans the view: full-screen swipe ≈ full pan range
+  mouse.x = Math.max(-1, Math.min(1, mouse.x - (e.clientX - touchDrag.lastX) * 2.2 / innerWidth));
+  mouse.y = Math.max(-1, Math.min(1, mouse.y - (e.clientY - touchDrag.lastY) * 2.2 / innerHeight));
+  touchDrag.lastX = e.clientX;
+  touchDrag.lastY = e.clientY;
+});
+
+const endDrag = (e) => { if (e.pointerId === touchDrag.id) { touchDrag.active = false; touchDrag.id = -1; } };
+window.addEventListener('pointerup', endDrag);
+window.addEventListener('pointercancel', endDrag);
 
 const raycaster = new THREE.Raycaster();
 window.addEventListener('pointerdown', (e) => {
@@ -192,7 +221,9 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'e') game.toggleLight('right');
 });
 
-$('fliparea').addEventListener('mouseenter', tryFlip);
+// desktop flips on hover (like FNAF); touch flips on tap
+$('fliparea').addEventListener('mouseenter', () => { if (lastPointerType === 'mouse') tryFlip(); });
+$('fliparea').addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') tryFlip(); });
 
 function tryFlip() {
   if (state !== 'night' || game.poweredOut || clockSec < flipCooldown) return;

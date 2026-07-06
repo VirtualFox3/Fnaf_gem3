@@ -2,12 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Five Nights at Freddy's — Voxel</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🐻</text></svg>">
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; }
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; touch-action: none; overscroll-behavior: none; }
   body { font-family: 'Courier New', monospace; color: #ddd; cursor: crosshair; }
   canvas#game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   canvas#static {
@@ -66,6 +68,14 @@
   #map .roombtn:hover { background: #2a3441; }
   #map .roombtn.active { background: #3c5a3c; color: #cfe8cf; border-color: #6a9a6a; }
   #map .youarehere { position: absolute; left: 44%; top: 88%; transform: translate(-50%,-50%); font-size: 10px; color: #d0c060; }
+
+  /* touch devices: bigger tap targets */
+  @media (pointer: coarse) {
+    #map { width: 340px; height: 380px; }
+    #map .roombtn { font-size: 14px; padding: 9px 12px; }
+    #fliparea { height: 62px; font-size: 15px; }
+    .menu button, #nights button { font-size: 24px; padding: 10px 22px; }
+  }
 
   /* ------- screens ------- */
   .screen {
@@ -135,7 +145,7 @@
       <div id="nights"></div>
     </div>
     <div class="controls">
-      MOUSE — look around &nbsp;·&nbsp; CLICK — door / light buttons<br>
+      MOUSE or DRAG — look around &nbsp;·&nbsp; CLICK / TAP — door &amp; light buttons<br>
       SPACE or bottom bar — cameras &nbsp;·&nbsp; A/D — doors &nbsp;·&nbsp; Q/E — lights<br>
       Survive 12 AM → 6 AM. Watch the power.
     </div>
